@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="NetSpeed · 专业网络测速工具：实时速率曲线、综合评分、历史趋势对比">
+<title>NetSpeed · 网络测速</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='100' y2='100'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='6' y='6' width='88' height='88' rx='26' fill='url(%23g)'/%3E%3Cpath d='M34 70 L34 30 L66 70 L66 30' stroke='white' stroke-width='8.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  /* ============ 基础 ============ */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --indigo: #4f46e5;
+    --cyan: #06b6d4;
+    --violet: #7c3aed;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --text: #0f172a;
+    --text-2: #475569;
+    --text-3: #94a3b8;
+    --border: #e2e8f0;
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --grad: linear-gradient(135deg, #4f46e5, #06b6d4);
+    --shadow-sm: 0 1px 3px rgba(15,23,42,.05), 0 4px 14px rgba(15,23,42,.05);
+    --shadow-md: 0 4px 10px rgba(15,23,42,.06), 0 12px 32px rgba(15,23,42,.09);
+    --radius: 18px;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(900px 500px at 90% -8%, rgba(79,70,229,.07), transparent 60%),
+      radial-gradient(700px 420px at -5% 108%, rgba(6,182,212,.07), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 22px 56px; }
+
+  /* ============ 页头 ============ */
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+  .logo {
+    width: 52px; height: 52px; flex: 0 0 52px;
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 8px 22px rgba(79,70,229,.30);
+    transform: rotate(-3deg); transition: transform .3s;
+  }
+  .logo:hover { transform: rotate(0) scale(1.06); }
+  .logo svg { width: 100%; height: 100%; display: block; }
+  .title-box h1 {
+    font-size: 24px; font-weight: 800; letter-spacing: -.5px;
+    background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+    line-height: 1.15;
+  }
+  .title-box .sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; letter-spacing: 3px; font-weight: 500; text-transform: uppercase; }
+  .header-right {
+    margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .net-pill {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12.5px; color: var(--text-2); font-weight: 500;
+    background: #fff; border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 999px; box-shadow: var(--shadow-sm);
+  }
+  .net-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(16,185,129,.15); animation: pulse 2s infinite; }
+  .net-pill.offline .dot { background: var(--red); box-shadow: 0 0 0 3px rgba(239,68,68,.15); animation: none; }
+  @keyframes pulse { 0%,100% {opacity:1} 50% {opacity:.4} }
+  .ip-pill {
+    font-size: 12.5px; color: var(--text-2); font-family: "SF Mono", Consolas, monospace;
+    background: #fff; border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 999px; box-shadow: var(--shadow-sm);
+  }
+
+  /* ============ 卡片 ============ */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow-sm);
+    padding: 26px 28px; margin-bottom: 18px;
+    transition: box-shadow .25s;
+  }
+  .card:hover { box-shadow: var(--shadow-md); }
+  .card-title {
+    font-size: 15px; font-weight: 700; padding-bottom: 14px; margin-bottom: 18px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card-title .bar { width: 4px; height: 16px; border-radius: 3px; background: var(--grad); }
+  .card-title .spacer { flex: 1; }
+
+  /* ============ 状态区 ============ */
+  .status-area { text-align: center; padding: 2px 0 6px; }
+  .status-phase { font-size: 14.5px; color: var(--text-2); min-height: 24px; line-height: 24px; font-weight: 500; }
+  .status-phase b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
+  .status-live { font-size: 12px; color: var(--text-3); font-family: "SF Mono", Consolas, monospace; min-height: 18px; }
+  .progress-track {
+    height: 8px; background: #f1f5f9; border-radius: 5px;
+    margin: 14px auto 8px; max-width: 540px; overflow: hidden;
+  }
+  .progress-bar { height: 100%; width: 0%; background: var(--grad); border-radius: 5px; transition: width .25s ease; box-shadow: 0 0 10px rgba(79,70,229,.3); }
+  .status-pct { font-size: 12px; color: var(--text-3); font-family: "SF Mono", Consolas, monospace; font-weight: 600; }
+
+  /* ============ 实时速率曲线 ============ */
+  .curve-box {
+    position: relative; margin: 18px 0 4px;
+    border: 1px solid #eef0f5; border-radius: 12px;
+    background: linear-gradient(180deg, #fbfcff, #f7f8fc);
+    overflow: hidden;
+  }
+  .curve-box .curve-label {
+    position: absolute; top: 10px; left: 14px; z-index: 2;
+    font-size: 11.5px; color: var(--text-3); letter-spacing: 1px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .curve-box .curve-label .key {
+    display: inline-block; width: 14px; height: 4px; border-radius: 2px; background: var(--indigo);
+  }
+  .curve-box .curve-label .key.up { background: var(--cyan); }
+  #curveCanvas { width: 100%; height: 132px; display: block; }
+  .curve-hint {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #c2c8d1; font-size: 13px; letter-spacing: 2px; pointer-events: none;
+  }
+  .curve-hint.hidden { display: none; }
+
+  /* ============ 结果网格 ============ */
+  .result-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px;
+  }
+  .r-card {
+    position: relative; background: linear-gradient(160deg, #ffffff, #fafbfd);
+    border: 1px solid var(--border); border-radius: 16px; padding: 18px 16px 16px;
+    overflow: hidden; transition: transform .2s, box-shadow .2s;
+  }
+  .r-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+  .r-card::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3.5px; background: var(--accent, var(--grad)); }
+  .r-download { --accent: linear-gradient(90deg, #4f46e5, #6366f1); }
+  .r-upload   { --accent: linear-gradient(90deg, #06b6d4, #22d3ee); }
+  .r-ping     { --accent: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .r-score    { --accent: linear-gradient(90deg, #7c3aed, #d946ef); }
+
+  .r-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .r-icon {
+    width: 30px; height: 30px; flex: 0 0 30px;
+    display: grid; place-items: center; border-radius: 9px;
+    background: var(--accent); color: #fff; font-size: 15px; font-weight: 800;
+    box-shadow: 0 4px 10px rgba(0,0,0,.12);
+  }
+  .r-label { font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+  .r-value { font-family: "SF Mono", Consolas, monospace; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -.5px; min-height: 30px; }
+  .r-value .placeholder { color: #cbd5e1; font-weight: 600; }
+  .r-rate { margin-top: 10px; min-height: 24px; }
+  .rate-tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px; letter-spacing: .5px; }
+  .rate-good { color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; }
+  .rate-mid  { color: #d97706; background: #fffbeb; border: 1px solid #fde68a; }
+  .rate-bad  { color: #dc2626; background: #fef2f2; border: 1px solid #fecaca; }
+  .rate-s    { color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; }
+
+  .score-ring { position: relative; width: 84px; height: 84px; margin: 0 auto; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring .s-track { fill: none; stroke: #eef0f5; stroke-width: 9; }
+  .score-ring .s-bar {
+    fill: none; stroke: url(#scoreGrad); stroke-width: 9; stroke-linecap: round;
+    stroke-dasharray: 213.6; stroke-dashoffset: 213.6;
+    transition: stroke-dashoffset .8s ease; filter: drop-shadow(0 0 6px rgba(124,58,237,.4));
+  }
+  .score-ring .s-center { position: absolute; inset: 0; display: grid; place-items: center; }
+  .score-ring .s-num { font-size: 26px; font-weight: 800; font-family: "SF Mono", Consolas, monospace; line-height: 1; }
+
+  /* ============ 按钮 ============ */
+  .btn-start {
+    display: block; margin: 26px auto 0;
+    padding: 14px 64px; font-size: 16px; font-weight: 700; letter-spacing: 5px;
+    color: #fff; background: var(--grad);
+    border: none; border-radius: 12px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(79,70,229,.32);
+    transition: transform .15s, box-shadow .2s, opacity .2s;
+    position: relative; overflow: hidden;
+  }
+  .btn-start::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,.18), transparent 50%); pointer-events: none; }
+  .btn-start:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(79,70,229,.42); }
+  .btn-start:active:not(:disabled) { transform: translateY(0); }
+  .btn-start:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+
+  /* ============ 历史记录 ============ */
+  .hist-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  .mini {
+    border: 1px solid #eef0f5; border-radius: 10px; padding: 12px 12px 8px;
+    background: #fbfcff;
+  }
+  .mini .mini-title { font-size: 11.5px; color: var(--text-3); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .mini svg { width: 100%; height: 42px; display: block; }
+  .mini polyline { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hist-list { display: flex; flex-direction: column; }
+  .hist-item {
+    display: grid; grid-template-columns: 1fr 2fr 2fr 2fr 1fr; gap: 8px;
+    align-items: center; padding: 9px 10px; border-radius: 8px;
+    font-size: 12.5px; transition: background .15s;
+  }
+  .hist-item:nth-child(odd) { background: #fafbfd; }
+  .hist-item:hover { background: #f1f5f9; }
+  .hist-item .h-time { color: var(--text-3); font-family: "SF Mono", Consolas, monospace; }
+  .hist-item .h-val { font-family: "SF Mono", Consolas, monospace; font-weight: 600; }
+  .hist-item .h-g { font-weight: 700; }
+  .hist-item.head { background: transparent; color: var(--text-3); font-size: 11.5px; }
+  .hist-item.head:hover { background: transparent; }
+  .btn-ghost {
+    padding: 5px 14px; font-size: 12px; font-weight: 500; color: var(--text-2);
+    background: #fff; border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+    transition: color .2s, border-color .2s;
+  }
+  .btn-ghost:hover { color: var(--red); border-color: var(--red); }
+  .hist-empty { font-size: 13px; color: var(--text-3); padding: 8px 0; }
+
+  /* ============ 明细 ============ */
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 30px; }
+  .d-item { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 9px 0; border-bottom: 1px dashed #eef2f7; }
+  .d-item span:first-child { color: var(--text-3); }
+  .d-item span:last-child { color: var(--text); font-family: "SF Mono", Consolas, monospace; font-weight: 600; }
+  .detail-empty { font-size: 13px; color: var(--text-3); padding: 4px 0; }
+  .advice {
+    grid-column: 1 / -1; margin-top: 8px; padding: 10px 14px;
+    background: #f5f7ff; border: 1px solid #e3e8ff; border-radius: 10px;
+    font-size: 12.5px; color: var(--text-2); line-height: 1.7;
+  }
+  .advice b { color: var(--indigo); }
+
+  /* ============ 高级设置 ============ */
+  details.settings { border-top: 1px solid #f1f5f9; margin-top: 4px; }
+  details.settings summary {
+    cursor: pointer; list-style: none; padding: 15px 0; font-size: 13.5px; color: var(--text-2); font-weight: 500;
+    display: flex; align-items: center; gap: 8px; user-select: none;
+  }
+  details.settings summary::-webkit-details-marker { display: none; }
+  details.settings summary .arrow { font-size: 10px; color: var(--text-3); transition: transform .2s; display: inline-block; }
+  details.settings[open] summary .arrow { transform: rotate(90deg); }
+  .settings-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-bottom: 20px; }
+  .field label { display: block; font-size: 12px; color: var(--text-3); margin-bottom: 7px; font-weight: 500; }
+  .field input {
+    width: 100%; padding: 10px 12px; font-size: 13px; color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; outline: none;
+    font-family: "SF Mono", Consolas, monospace; background: #f8fafc;
+    transition: border-color .2s, background .2s, box-shadow .2s;
+  }
+  .field input:focus { border-color: var(--indigo); background: #fff; box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+  .settings-note { grid-column: 1 / -1; font-size: 12px; color: var(--text-3); line-height: 1.8; }
+  .btn-save {
+    grid-column: 1 / -1; justify-self: start; padding: 9px 28px; font-size: 13px; font-weight: 600;
+    color: #fff; background: var(--grad); border: none; border-radius: 9px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(79,70,229,.25); transition: transform .15s, box-shadow .2s;
+  }
+  .btn-save:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(79,70,229,.35); }
+
+  footer { margin-top: 26px; text-align: center; font-size: 12px; color: var(--text-3); letter-spacing: 1px; }
+
+  @media (max-width: 820px) {
+    .result-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .result-grid { grid-template-columns: 1fr 1fr; }
+    .hist-row { grid-template-columns: 1fr; }
+    .hist-item { grid-template-columns: 1fr 1fr 1fr; }
+    .hist-item .h-time { grid-column: 1 / -1; }
+    .settings-body { grid-template-columns: 1fr; }
+    .header-right { width: 100%; margin-left: 0; }
+    .card { padding: 20px 18px; }
+    .title-box h1 { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 页头 -->
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="logoGrad" x1="0" y1="0" x2="100" y2="100%">
+            <stop offset="0%" stop-color="#4f46e5"/>
+            <stop offset="100%" stop-color="#06b6d4"/>
+          </linearGradient>
+        </defs>
+        <rect x="6" y="6" width="88" height="88" rx="26" fill="url(#logoGrad)"/>
+        <path d="M34 70 L34 30 L66 70 L66 30" stroke="white" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="title-box">
+      <h1>NetSpeed 网络测速</h1>
+      <div class="sub">FAST · ACCURATE · REAL-TIME</div>
+    </div>
+    <div class="header-right">
+      <div class="net-pill" id="netPill"><span class="dot"></span><span id="netText">检测网络中…</span></div>
+      <div class="ip-pill" id="ipPill">IP --</div>
+    </div>
+  </header>
+
+  <!-- 测速区 -->
+  <section class="card">
+    <div class="card-title"><span class="bar"></span>网络测速</div>
+
+    <div class="status-area">
+      <div class="status-phase" id="statusPhase">点击下方按钮开始测试当前网络质量</div>
+      <div class="status-live" id="statusLive"></div>
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="status-pct" id="statusPct"></div>
+    </div>
+
+    <!-- 实时速率曲线 -->
+    <div class="curve-box">
+      <div class="curve-label"><span class="key" id="curveKey"></span><span id="curveLabelText">实时速率曲线</span></div>
+      <div class="curve-hint" id="curveHint">测速时 · 实时速率曲线</div>
+      <canvas id="curveCanvas"></canvas>
+    </div>
+
+    <div class="result-grid">
+      <div class="r-card r-download">
+        <div class="r-head"><span class="r-icon">↓</span><span class="r-label">下载速度</span></div>
+        <div class="r-value"><span class="placeholder" id="downValue">--</span></div>
+        <div class="r-rate"><span class="rate-tag" id="downRate"></span></div>
+      </div>
+      <div class="r-card r-upload">
+        <div class="r-head"><span class="r-icon">↑</span><span class="r-label">上传速度</span></div>
+        <div class="r-value"><span class="placeholder" id="upValue">--</span></div>
+        <div class="r-rate"><span class="rate-tag" id="upRate"></span></div>
+      </div>
+      <div class="r-card r-ping">
+        <div class="r-head"><span class="r-icon">⚡</span><span class="r-label">网络延迟</span></div>
+        <div class="r-value"><span class="placeholder" id="pingValue">--</span></div>
+        <div class="r-rate"><span class="rate-tag" id="pingRate"></span></div>
+      </div>
+      <div class="r-card r-score">
+        <div class="r-head"><span class="r-icon">★</span><span class="r-label">综合评分</span></div>
+        <div class="score-ring">
+          <svg viewBox="0 0 80 80" width="80" height="80">
+            <defs>
+              <linearGradient id="scoreGrad" x1="0" y1="0" x2="100" y2="100">
+                <stop offset="0%" stop-color="#7c3aed"/>
+                <stop offset="100%" stop-color="#d946ef"/>
+              </linearGradient>
+            </defs>
+            <circle class="s-track" cx="40" cy="40" r="34"/>
+            <circle class="s-bar" id="scoreBar" cx="40" cy="40" r="34"/>
+          </svg>
+          <div class="s-center"><span class="s-num" id="scoreNum">--</span></div>
+        </div>
+        <div class="r-rate" style="text-align:center; margin-top:8px;"><span class="rate-tag" id="scoreRate"></span></div>
+      </div>
+    </div>
+
+    <button class="btn-start" id="btnStart">开始测速</button>
+  </section>
+
+  <!-- 测速历史 -->
+  <section class="card">
+    <div class="card-title"><span class="bar"></span>测速历史<button class="btn-ghost" id="btnClear" style="margin-left:auto;">清空记录</button></div>
+    <div id="historyArea">
+      <div class="hist-empty">暂无记录 — 测速完成后自动保存，可对比多次结果趋势</div>
+    </div>
+  </section>
+
+  <!-- 测试明细 -->
+  <section class="card">
+    <div class="card-title"><span class="bar"></span>测试明细</div>
+    <div class="detail-grid" id="detailGrid">
+      <div class="detail-empty">尚未开始测试</div>
+    </div>
+  </section>
+
+  <!-- 高级设置 -->
+  <section class="card">
+    <div class="card-title"><span class="bar"></span>高级设置</div>
+    <details class="settings">
+      <summary><span class="arrow">▶</span>自定义测速端点（用于内网 / 局域网测速）</summary>
+      <div class="settings-body">
+        <div class="field">
+          <label>下载测速端点（GET，返回二进制流）</label>
+          <input id="cfgDown" type="text" value="https://speed.cloudflare.com/__down" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>上传测速端点（POST，接受请求体）</label>
+          <input id="cfgUp" type="text" value="https://speed.cloudflare.com/__up" spellcheck="false">
+        </div>
+        <p class="settings-note">
+          默认使用 Cloudflare 公共测速端点。如需测试公司内网 / 局域网带宽，请将两端点改为内部测速服务器地址（下载端点需支持 CORS 并返回二进制数据；上传端点接受 POST 并统计接收字节），修改后点击「保存配置」即可生效，配置保存在浏览器本地。
+        </p>
+        <button class="btn-save" id="btnSave">保存配置</button>
+      </div>
+    </details>
+  </section>
+
+  <footer>NetSpeed · 网络测速工具 — 静态单文件 · UTF-8 · 历史记录仅保存在本机浏览器</footer>
+</div>
+
+<script>
+/* =====================================================================
+ * NetSpeed 网络测速 — 升级版
+ * 功能：延迟 / 下载 / 上传 / 综合评分 / 实时速率曲线 / 历史趋势 / IP 信息
+ * ===================================================================== */
+
+const CONFIG = {
+  pingCount: 10,
+  pingInterval: 180,
+  downloadSizes: [2, 10, 25],
+  uploadSizes: [1, 5],
+  connectTimeout: 8000,
+  historyKey: 'netspeed_history',
+};
+
+const $ = (id) => document.getElementById(id);
+const statusPhase = $('statusPhase'), statusLive = $('statusLive');
+const progressBar = $('progressBar'), statusPct = $('statusPct');
+const btnStart = $('btnStart');
+const downValue = $('downValue'), upValue = $('upValue'), pingValue = $('pingValue');
+const downRate = $('downRate'), upRate = $('upRate'), pingRate = $('pingRate');
+const scoreNum = $('scoreNum'), scoreBar = $('scoreBar'), scoreRate = $('scoreRate');
+const detailGrid = $('detailGrid'), historyArea = $('historyArea');
+const cfgDown = $('cfgDown'), cfgUp = $('cfgUp');
+const curveCanvas = $('curveCanvas'), curveHint = $('curveHint'), curveLabelText = $('curveLabelText'), curveKey = $('curveKey');
+const netPill = $('netPill'), netText = $('netText'), ipPill = $('ipPill');
+
+const SCORE_C = 213.6; // 2πr r=34
+let running = false;
+
+/* ---------- 通用 ---------- */
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+function fmtSpeed(bps) {
+  const mbps = bps / 1e6;
+  if (mbps >= 1000) return (mbps / 1000).toFixed(2) + ' Gbps';
+  return mbps.toFixed(2) + ' Mbps';
+}
+function setStatus(text, pct) {
+  if (text !== undefined) statusPhase.textContent = text;
+  if (pct !== undefined) {
+    const c = Math.max(0, Math.min(100, pct));
+    progressBar.style.width = c + '%';
+    statusPct.textContent = c.toFixed(0) + '%';
+  }
+}
+
+/* ---------- 评级 ---------- */
+function speedGrade(v) {
+  if (v >= 100) return ['优秀', 'rate-good'];
+  if (v >= 50)  return ['良好', 'rate-good'];
+  if (v >= 10)  return ['一般', 'rate-mid'];
+  return ['较差', 'rate-bad'];
+}
+function pingGrade(v) {
+  if (v <= 30) return ['优秀', 'rate-good'];
+  if (v <= 60) return ['良好', 'rate-good'];
+  if (v <= 120) return ['一般', 'rate-mid'];
+  return ['较差', 'rate-bad'];
+}
+function setRate(el, text, cls) { el.textContent = text; el.className = 'rate-tag ' + cls; }
+
+function addDetail(rows) {
+  detailGrid.innerHTML = rows.map(([k, v]) =>
+    `<div class="d-item"><span>${k}</span><span>${v}</span></div>`).join('');
+}
+
+/* 综合评分：下载50% + 上传25% + 延迟25% */
+function computeScore(down, up, ping) {
+  const dl = Math.min(1, down / 100);
+  const ul = Math.min(1, up / 50);
+  const pl = ping <= 30 ? 1 : ping <= 60 ? 0.8 : ping <= 120 ? 0.5 : 0.2;
+  return Math.round((dl * 0.5 + ul * 0.25 + pl * 0.25) * 100);
+}
+function gradeOf(score) {
+  if (score >= 90) return ['S', 'rate-s'];
+  if (score >= 80) return ['A', 'rate-good'];
+  if (score >= 70) return ['B', 'rate-good'];
+  if (score >= 60) return ['C', 'rate-mid'];
+  return ['D', 'rate-bad'];
+}
+
+/* ---------- 实时速率曲线 ---------- */
+const series = [];   // { t, v, phase: 'down'|'up' }
+let curveTimer = null;
+
+function resetCurve() {
+  series.length = 0;
+  curveHint.classList.remove('hidden');
+  curveLabelText.textContent = '实时速率曲线';
+  curveKey.className = 'key';
+  drawCurve();
+}
+function startCurve() { stopCurve(); curveTimer = setInterval(drawCurve, 60); }
+function stopCurve() { if (curveTimer) { clearInterval(curveTimer); curveTimer = null; } }
+function pushPoint(v, phase) {
+  series.push({ t: series.length ? series[series.length - 1].t + 1 : 0, v, phase });
+  if (series.length > 300) series.shift();
+}
+function drawCurve() {
+  const c = curveCanvas.getContext('2d');
+  const W = curveCanvas.width = curveCanvas.clientWidth || 780;
+  const H = curveCanvas.height = curveCanvas.clientHeight || 132;
+  const pad = 6;
+  c.clearRect(0, 0, W, H);
+  if (!series.length) return;
+  const maxV = Math.max(...series.map(p => p.v)) * 1.15 || 1;
+
+  // 网格线
+  c.strokeStyle = 'rgba(148,163,184,.12)'; c.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const y = pad + (H - pad * 2) * i / 4;
+    c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+  }
+
+  const X = (i) => series.length > 1 ? pad + (i / (series.length - 1)) * (W - pad * 2) : W / 2;
+  const Y = (v) => H - pad - (Math.min(v, maxV) / maxV) * (H - pad * 2);
+
+  const col = (ph) => ph === 'up' ? 'rgba(6,182,212,' : 'rgba(79,70,229,';
+  // 面积渐变（按阶段分段填充）
+  const segments = [];
+  let runStart = 0;
+  for (let i = 1; i <= series.length; i++) {
+    if (i === series.length || series[i].phase !== series[i - 1].phase) {
+      segments.push({ start: runStart, end: i - 1, phase: series[runStart].phase });
+      runStart = i;
+    }
+  }
+  for (const seg of segments) {
+    const colA = col(seg.phase);
+    const grad = c.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, colA + '.18)');
+    grad.addColorStop(1, colA + '0)');
+    c.beginPath();
+    for (let i = seg.start; i <= seg.end; i++) {
+      const p = series[i];
+      i === seg.start ? c.moveTo(X(i), Y(p.v)) : c.lineTo(X(i), Y(p.v));
+    }
+    c.lineTo(X(seg.end), H - pad);
+    c.lineTo(X(seg.start), H - pad);
+    c.closePath(); c.fillStyle = grad; c.fill();
+  }
+  // 折线（按阶段分段着色）
+  for (const seg of segments) {
+    c.beginPath();
+    for (let i = seg.start; i <= seg.end; i++) {
+      const p = series[i];
+      i === seg.start ? c.moveTo(X(i), Y(p.v)) : c.lineTo(X(i), Y(p.v));
+    }
+    c.strokeStyle = col(seg.phase) + '.9)';
+    c.lineWidth = 2; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.stroke();
+  }
+
+  // 当前点
+  const last = series[series.length - 1];
+  const colCur = col(last.phase);
+  const cx = X(series.length - 1), cy = Y(last.v);
+  c.beginPath(); c.arc(cx, cy, 3.5, 0, Math.PI * 2);
+  c.fillStyle = colCur + '1)'; c.fill();
+  c.beginPath(); c.arc(cx, cy, 7, 0, Math.PI * 2);
+  c.fillStyle = colCur + '.25)'; c.fill();
+}
+
+/* ---------- 历史记录 ---------- */
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(CONFIG.historyKey)) || []; }
+  catch (e) { return []; }
+}
+function saveHistory(h) { localStorage.setItem(CONFIG.historyKey, JSON.stringify(h)); }
+function renderHistory() {
+  const h = loadHistory();
+  if (!h.length) {
+    historyArea.innerHTML = '<div class="hist-empty">暂无记录 — 测速完成后自动保存，可对比多次结果趋势</div>';
+    return;
+  }
+  const list = h.slice(-8);
+  const t = (v) => list.length < 2 ? v.toFixed(1) : v.toFixed(0);
+  const polyline = (key, color) => {
+    const vals = list.map(x => x[key]);
+    const max = Math.max(...vals) * 1.15 || 1;
+    const pts = vals.map((v, i) => {
+      const x = list.length > 1 ? (i / (list.length - 1)) * 100 : 50;
+      const y = 40 - (Math.min(v, max) / max) * 36;
+      return `${x},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<svg viewBox="0 0 100 44" preserveAspectRatio="none">
+      <polyline points="${pts}" stroke="${color}" opacity="0.25" stroke-width="6"/>
+      <polyline points="${pts}" stroke="${color}" stroke-width="2"/>
+    </svg>`;
+  };
+  const last = list[list.length - 1];
+  const rows = list.slice(-5).reverse().map(x => {
+    const tm = new Date(x.t);
+    const time = `${String(tm.getHours()).padStart(2,'0')}:${String(tm.getMinutes()).padStart(2,'0')}`;
+    return `<div class="hist-item">
+      <span class="h-time">${time}</span>
+      <span class="h-val">↓ ${t(x.down)} Mbps</span>
+      <span class="h-val">↑ ${t(x.up)} Mbps</span>
+      <span class="h-val">⚡ ${x.ping.toFixed(0)} ms</span>
+      <span class="h-g" style="color:${gradeOf(x.score)[0]==='S' ? '#6d28d9' : gradeOf(x.score)[0]==='A' ? '#059669' : gradeOf(x.score)[0]==='B' ? '#16a34a' : gradeOf(x.score)[0]==='C' ? '#d97706' : '#dc2626'}">${gradeOf(x.score)[0]}</span>
+    </div>`;
+  }).join('');
+
+  historyArea.innerHTML = `
+    <div class="hist-row">
+      <div class="mini"><div class="mini-title"><span>下载趋势</span><span>峰值 ${t(Math.max(...list.map(x=>x.down)))} Mbps</span></div>${polyline('down','#4f46e5')}</div>
+      <div class="mini"><div class="mini-title"><span>上传趋势</span><span>峰值 ${t(Math.max(...list.map(x=>x.up)))} Mbps</span></div>${polyline('up','#06b6d4')}</div>
+      <div class="mini"><div class="mini-title"><span>延迟趋势</span><span>最优 ${Math.min(...list.map(x=>x.ping)).toFixed(0)} ms</span></div>${polyline('ping','#f59e0b')}</div>
+    </div>
+    <div class="hist-list">
+      <div class="hist-item head"><span>时间</span><span>下载</span><span>上传</span><span>延迟</span><span>等级</span></div>
+      ${rows}
+    </div>`;
+}
+$('btnClear').addEventListener('click', () => {
+  if (!confirm('确定清空全部测速历史记录？')) return;
+  localStorage.removeItem(CONFIG.historyKey);
+  renderHistory();
+});
+
+/* ---------- 网络信息（尽力而为） ---------- */
+function detectNet() {
+  const setState = (online) => {
+    netPill.classList.toggle('offline', !online);
+    netText.textContent = online ? '网络在线' : '网络离线';
+  };
+  setState(navigator.onLine);
+  addEventListener('online', () => setState(true));
+  addEventListener('offline', () => setState(false));
+
+  fetch('https://www.cloudflare.com/cdn-cgi/trace', { cache: 'no-store' })
+    .then(r => r.text())
+    .then(t => {
+      const get = (k) => { const m = t.match(new RegExp('^' + k + '=(.+)$', 'm')); return m ? m[1] : ''; };
+      const ip = get('ip'), loc = get('loc'), colo = get('colo');
+      if (ip) ipPill.textContent = `IP ${ip}`;
+      else ipPill.textContent = 'IP --';
+      if (loc) ipPill.textContent += ` · ${loc}`;
+      if (colo) ipPill.textContent += ` · 节点${colo}`;
+    })
+    .catch(() => { ipPill.textContent = 'IP --'; });
+}
+
+/* ---------- 测速实现 ---------- */
+function fetchWithTimeout(url, opts = {}, timeout = CONFIG.connectTimeout) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeout);
+  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(t));
+}
+
+async function testPing() {
+  const base = cfgDown.value.trim();
+  const samples = [];
+  for (let i = 0; i < CONFIG.pingCount; i++) {
+    const url = `${base}?bytes=1&_=${Date.now()}_${i}`;
+    const t0 = performance.now();
+    try {
+      await fetchWithTimeout(url, { cache: 'no-store' });
+      samples.push(performance.now() - t0);
+    } catch (e) {}
+    setStatus(`正在测量延迟… ${samples.length}/${CONFIG.pingCount} 次成功`, 6 + (i / CONFIG.pingCount) * 10);
+    await sleep(CONFIG.pingInterval);
+  }
+  if (!samples.length) throw new Error('延迟测量失败，请检查网络或端点配置');
+  samples.sort((a, b) => a - b);
+  const best = samples[0];
+  const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+  let jitter = 0;
+  for (let i = 1; i < samples.length; i++) jitter += Math.abs(samples[i] - samples[i - 1]);
+  jitter /= (samples.length - 1);
+  return { best, avg, jitter, samples };
+}
+
+async function testDownload() {
+  const base = cfgDown.value.trim();
+  const results = [];
+  for (let idx = 0; idx < CONFIG.downloadSizes.length; idx++) {
+    const bytes = CONFIG.downloadSizes[idx] * 1024 * 1024;
+    const url = `${base}?bytes=${bytes}&_=${Date.now()}_${idx}`;
+    setStatus(`正在下载测试 ${CONFIG.downloadSizes[idx]}MB …`, 16 + idx * 6);
+    const res = await fetchWithTimeout(url, { cache: 'no-store' });
+    if (!res.ok || !res.body) throw new Error(`下载测试失败（HTTP ${res.status}）`);
+    const reader = res.body.getReader();
+    const start = performance.now();
+    let received = 0, lastSample = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.length;
+      const now = performance.now();
+      if (now - lastSample > 120) {
+        lastSample = now;
+        const sec = (now - start) / 1000;
+        const mbps = received * 8 / (sec * 1e6);
+        pushPoint(mbps, 'down');
+        statusLive.textContent = `实时 ↓ ${mbps.toFixed(2)} Mbps`;
+      }
+      const pct = (received / bytes) * 100;
+      setStatus(`正在下载测试 ${CONFIG.downloadSizes[idx]}MB · ${Math.round(pct)}%`, 16 + (idx + pct / 100) * 22);
+    }
+    const sec = (performance.now() - start) / 1000;
+    results.push({ bytes: received, sec, mbps: received * 8 / (sec * 1e6) });
+  }
+  return { results, best: results.reduce((a, b) => (b.mbps > a.mbps ? b : a)) };
+}
+
+function testUpload() {
+  return new Promise(async (resolve, reject) => {
+    const base = cfgUp.value.trim();
+    const results = [];
+    for (let idx = 0; idx < CONFIG.uploadSizes.length; idx++) {
+      const bytes = CONFIG.uploadSizes[idx] * 1024 * 1024;
+      setStatus(`正在上传测试 ${CONFIG.uploadSizes[idx]}MB …`, 82 + idx * 5);
+      const buf = new Uint8Array(bytes);
+      for (let i = 0; i < bytes; i++) buf[i] = (i * 2654435761) >>> 24;
+      const blob = new Blob([buf], { type: 'application/octet-stream' });
+      const result = await new Promise((res2, rej2) => {
+        const xhr = new XMLHttpRequest();
+        const start = performance.now();
+        let sent = 0;
+        xhr.open('POST', base, true);
+        xhr.timeout = CONFIG.connectTimeout;
+        xhr.onload = () => { const sec = (performance.now() - start) / 1000; res2({ bytes: sent, sec, mbps: sent * 8 / (sec * 1e6) }); };
+        xhr.onerror = () => rej2(new Error('上传测试网络错误'));
+        xhr.ontimeout = () => rej2(new Error('上传测试超时'));
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable) return;
+          sent = e.loaded;
+          const sec = (performance.now() - start) / 1000;
+          const mbps = e.loaded * 8 / (sec * 1e6);
+          pushPoint(mbps, 'up');
+          statusLive.textContent = `实时 ↑ ${mbps.toFixed(2)} Mbps`;
+          const pct = (e.loaded / e.total) * 100;
+          setStatus(`正在上传测试 ${CONFIG.uploadSizes[idx]}MB · ${Math.round(pct)}%`, 82 + (idx + pct / 100) * 12);
+        };
+        xhr.send(blob);
+      });
+      results.push(result);
+    }
+    resolve({ results, best: results.reduce((a, b) => (b.mbps > a.mbps ? b : a)) });
+  });
+}
+
+/* ---------- 主流程 ---------- */
+async function runTest() {
+  if (running) return;
+  running = true;
+  btnStart.disabled = true;
+  btnStart.textContent = '测速中…';
+  [downValue, upValue, pingValue].forEach(el => { el.textContent = '--'; el.className = 'placeholder'; });
+  [downRate, upRate, pingRate].forEach(el => { el.textContent = ''; el.className = 'rate-tag'; });
+  scoreNum.textContent = '--';
+  scoreBar.style.strokeDashoffset = SCORE_C;
+  scoreRate.textContent = ''; scoreRate.className = 'rate-tag';
+  detailGrid.innerHTML = '<div class="detail-empty">测试中…</div>';
+  statusLive.textContent = '';
+  resetCurve();
+  startCurve();
+  curveHint.classList.add('hidden');
+  setStatus('正在初始化测速…', 0);
+
+  const rows = [['开始时间', new Date().toLocaleTimeString('zh-CN', { hour12: false })]];
+  const advice = [];
+
+  try {
+    /* 延迟 */
+    curveLabelText.textContent = '延迟采样'; curveKey.className = 'key';
+    const ping = await testPing();
+    pingValue.textContent = ping.best.toFixed(1) + ' ms';
+    pingValue.className = '';
+    const [pg, pc] = pingGrade(ping.best);
+    setRate(pingRate, pg, pc);
+    rows.push(['最佳延迟', ping.best.toFixed(1) + ' ms'], ['平均延迟', ping.avg.toFixed(1) + ' ms'], ['抖动', ping.jitter.toFixed(1) + ' ms'], ['成功率', (ping.samples.length / CONFIG.pingCount * 100).toFixed(0) + ' %']);
+    if (ping.best > 120) advice.push('延迟偏高，视频会议 / 实时对战可能卡顿，建议检查是否有大流量下载或尝试有线连接。');
+    else if (ping.best > 60) advice.push('延迟处于中等水平，日常使用流畅，实时交互场景可能略有感知。');
+    addDetail(rows);
+
+    /* 下载 */
+    curveLabelText.textContent = '下载实时速率'; curveKey.className = 'key';
+    const down = await testDownload();
+    downValue.textContent = fmtSpeed(down.best.mbps * 1e6);
+    downValue.className = '';
+    const [dg, dc] = speedGrade(down.best.mbps);
+    setRate(downRate, dg, dc);
+    down.results.forEach((r, i) => rows.push([`下载档 ${CONFIG.downloadSizes[i]}MB`, r.mbps.toFixed(2) + ' Mbps']));
+    if (down.best.mbps < 10) advice.push('下载带宽较低，大文件传输、4K 视频可能较慢。');
+    addDetail(rows);
+
+    /* 上传 */
+    curveLabelText.textContent = '上传实时速率'; curveKey.className = 'key up';
+    const up = await testUpload();
+    upValue.textContent = fmtSpeed(up.best.mbps * 1e6);
+    upValue.className = '';
+    const [ug, uc] = speedGrade(up.best.mbps);
+    setRate(upRate, ug, uc);
+    up.results.forEach((r, i) => rows.push([`上传档 ${CONFIG.uploadSizes[i]}MB`, r.mbps.toFixed(2) + ' Mbps']));
+    if (up.best.mbps < 5) advice.push('上传带宽偏低，云盘备份、视频直播上行可能受影响。');
+    addDetail(rows);
+
+    /* 综合评分 */
+    const score = computeScore(down.best.mbps, up.best.mbps, ping.best);
+    scoreNum.textContent = score;
+    setTimeout(() => { scoreBar.style.strokeDashoffset = SCORE_C * (1 - score / 100); }, 50);
+    const [g, gcls] = gradeOf(score);
+    setRate(scoreRate, '等级 ' + g, gcls);
+    rows.push(['综合评分', score + ' 分（' + g + '）']);
+    if (advice.length) rows.push(['建议', advice[0]]);
+    addDetail(rows);
+    if (advice.length) {
+      detailGrid.insertAdjacentHTML('beforeend', `<div class="advice"><b>网络建议：</b>${advice.join(' ')}</div>`);
+    }
+
+    setStatus(`测速完成 — 下载 ${fmtSpeed(down.best.mbps * 1e6)} · 上传 ${fmtSpeed(up.best.mbps * 1e6)} · 延迟 ${ping.best.toFixed(1)} ms · 评分 ${score}`, 100);
+    statusLive.textContent = '';
+
+    /* 保存历史 */
+    const h = loadHistory();
+    h.push({ t: Date.now(), down: +down.best.mbps.toFixed(2), up: +up.best.mbps.toFixed(2), ping: +ping.best.toFixed(1), score });
+    saveHistory(h.slice(-30));
+    renderHistory();
+  } catch (err) {
+    setStatus('测速失败：' + err.message + '（可检查网络连接，或在高级设置中更换端点）', 0);
+    detailGrid.innerHTML = `<div class="detail-empty">异常：${err.message}</div>`;
+  } finally {
+    stopCurve();
+    running = false;
+    btnStart.disabled = false;
+    btnStart.textContent = '重新测速';
+  }
+}
+
+/* ---------- 事件 ---------- */
+btnStart.addEventListener('click', runTest);
+$('btnSave').addEventListener('click', () => {
+  localStorage.setItem('mi_net_down', cfgDown.value.trim());
+  localStorage.setItem('mi_net_up', cfgUp.value.trim());
+  setStatus('配置已保存并即时生效', 0);
+  setTimeout(() => { if (!running) setStatus('点击下方按钮开始测试当前网络质量', 0); }, 1800);
+});
+(function restore() {
+  const d = localStorage.getItem('mi_net_down');
+  const u = localStorage.getItem('mi_net_up');
+  if (d) cfgDown.value = d;
+  if (u) cfgUp.value = u;
+})();
+
+/* ---------- 初始化 ---------- */
+detectNet();
+renderHistory();
+resetCurve();
+addEventListener('resize', () => drawCurve());
+</script>
+</body>
+</html>
